@@ -23,7 +23,7 @@ export function Topbar() {
     <header className="h-12 shrink-0 border-b border-[var(--color-hud-cyan)]/15 bg-black/40 backdrop-blur-md flex items-center px-5 gap-6 text-[10px] uppercase tracking-[0.22em] text-white/50">
       <div className="flex items-center gap-2">
         <span className="w-1.5 h-1.5 rounded-full bg-[var(--color-mars-rust)] animate-pulse-dot" />
-        <span className="text-[var(--color-mars-ember)]">Olympus Base — Tharsis Sector</span>
+        <span className="text-[var(--color-mars-ember)]">Velora — Intelligent Agent Orchestration</span>
       </div>
       <div className="hidden md:flex items-center gap-2">
         <Thermometer className="w-3.5 h-3.5" />

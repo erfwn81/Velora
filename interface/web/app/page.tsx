@@ -42,13 +42,13 @@ export default function HomePage() {
             transition={{ duration: 0.6 }}
             className="space-y-3"
           >
-            <Badge variant="rust">Sol 1247 · Mission Active</Badge>
+            <Badge variant="rust">Velora · Online</Badge>
             <div className="flex items-center gap-3 text-[10px] font-mono uppercase tracking-[0.3em] text-white/40">
-              <span>Lat 18.65°N</span>
+              <span>Intelligent Agents</span>
               <span className="w-1 h-1 rounded-full bg-white/30" />
-              <span>Lon 226.20°E</span>
+              <span>Persistent Memory</span>
               <span className="w-1 h-1 rounded-full bg-white/30" />
-              <span>Alt +21.2 km</span>
+              <span>Local-First</span>
             </div>
           </motion.div>
 
@@ -60,11 +60,11 @@ export default function HomePage() {
           >
             <div className="flex items-center gap-6">
               <span>
-                Earth Comm Delay <span className="text-[var(--color-hud-cyan)]">14m 32s</span>
+                Latency <span className="text-[var(--color-hud-cyan)]">&lt; 100 ms</span>
               </span>
               <span className="flex items-center gap-1.5">
                 <span className="w-1.5 h-1.5 rounded-full bg-[var(--color-hud-green)] animate-pulse-dot" />
-                Sync OK
+                Connected
               </span>
             </div>
           </motion.div>
@@ -81,31 +81,31 @@ export default function HomePage() {
           >
             <div>
               <h1 className="font-display text-5xl md:text-6xl xl:text-7xl font-bold tracking-tight text-white leading-[0.95]">
-                Operate the
+                Intelligent
                 <span className="block text-[var(--color-mars-ember)] text-glow-rust">
-                  Martian
+                  Agent
                 </span>
                 <span className="block text-glow-cyan text-[var(--color-hud-cyan)]">
-                  Colony.
+                  Orchestration.
                 </span>
               </h1>
               <p className="mt-5 max-w-lg text-sm leading-relaxed text-white/65">
-                Ruflo Mission Control orchestrates 60+ specialized agents across the
-                Tharsis sector — coordinated swarms, fault-tolerant consensus, and a
-                persistent vector memory that never forgets.
+                Velora is a clean workspace for working with specialized AI agents.
+                Chat, organize conversations into projects, and run focused
+                assistants — all backed by persistent memory.
               </p>
             </div>
 
             <div className="flex flex-wrap gap-3">
               <Link href="/chat">
                 <Button size="lg" className="group">
-                  Open Comm Link
+                  Start Chatting
                   <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
                 </Button>
               </Link>
-              <Link href="/swarm">
+              <Link href="/agents">
                 <Button size="lg" variant="hud">
-                  View Swarm
+                  Browse Agents
                 </Button>
               </Link>
             </div>
@@ -167,15 +167,12 @@ export default function HomePage() {
           transition={{ duration: 1, delay: 0.8 }}
           className="border-t border-[var(--color-hud-cyan)]/15 bg-black/40 backdrop-blur-md px-10 py-3 flex items-center gap-8 text-[10px] uppercase tracking-[0.22em] text-white/45 font-mono overflow-hidden"
         >
-          <span className="text-[var(--color-hud-cyan)]">› SYS</span>
-          <span>Agent swarm at hierarchical/raft consensus</span>
+          <span className="text-[var(--color-hud-cyan)]">› VELORA</span>
+          <span>Specialized agents · persistent memory · local-first</span>
           <span className="text-white/20">·</span>
-          <span>HNSW index warm — 12,847 vectors</span>
+          <span>Powered by Ollama</span>
           <span className="text-white/20">·</span>
-          <span>Solar collectors @ 92% capacity</span>
-          <span className="text-white/20">·</span>
-          <span className="text-[var(--color-hud-amber)]">CAUTION:</span>
-          <span>dust storm forecast in 73 hrs</span>
+          <span className="text-[var(--color-hud-green)]">v0.1</span>
         </motion.div>
       </div>
     </div>

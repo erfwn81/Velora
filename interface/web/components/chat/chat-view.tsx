@@ -15,14 +15,13 @@ interface ModelInfo {
 }
 
 const SYSTEM_PROMPT =
-  "You are MERIDIAN, the AI mission controller for the Olympus base on Mars. Be concise, technical, and slightly dramatic. When useful, return structured plans or short code blocks. Cite uncertainty plainly.";
+  "You are Velora, an intelligent assistant. Be concise, helpful, and direct. When useful, return structured plans or short code blocks. Cite uncertainty plainly.";
 
 const SEED_MESSAGES: ChatMessage[] = [
   {
     id: "seed-1",
     role: "assistant",
-    content:
-      "MERIDIAN online. Telemetry nominal — 47 agents holding station across the Tharsis grid. What's your mission directive, Commander?",
+    content: "Hi — I'm Velora. What can I help you with today?",
   },
 ];
 
@@ -198,7 +197,7 @@ export function ChatView() {
         setMessages((prev) =>
           prev.map((m) =>
             m.id === assistantId
-              ? { ...m, pending: false, content: m.content + "\n\n[transmission aborted]" }
+              ? { ...m, pending: false, content: m.content + "\n\n[aborted]" }
               : m
           )
         );
@@ -211,7 +210,7 @@ export function ChatView() {
                   role: "error",
                   pending: false,
                   content:
-                    "Comm link error: " +
+                    "Error: " +
                     (err instanceof Error ? err.message : "unknown"),
                 }
               : m
@@ -238,7 +237,7 @@ export function ChatView() {
         <div className="flex-1">
           <div className="flex items-center gap-3">
             <h1 className="font-display text-xl uppercase tracking-[0.18em] text-glow-cyan text-[var(--color-hud-cyan)]">
-              Comm Link · MERIDIAN
+              Chat · Velora
             </h1>
             <Badge variant={modelsError ? "red" : "green"}>
               <span className="w-1.5 h-1.5 rounded-full bg-current animate-pulse-dot" />
@@ -312,7 +311,7 @@ export function ChatView() {
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={onKeyDown}
-            placeholder="Transmit to MERIDIAN…  (Enter to send · Shift+Enter for newline)"
+            placeholder="Message Velora…  (Enter to send · Shift+Enter for newline)"
             rows={1}
             disabled={streaming}
             className="w-full resize-none bg-transparent text-sm text-white placeholder:text-white/30 outline-none disabled:opacity-50 leading-relaxed min-h-[24px] max-h-[200px]"

@@ -4,9 +4,15 @@ import { Sidebar } from "@/components/layout/sidebar";
 import { Topbar } from "@/components/layout/topbar";
 
 export const metadata: Metadata = {
-  title: "Ruflo — Mars Mission Control",
+  title: "Velora — Intelligent Agent Orchestration",
   description:
-    "Multi-agent orchestration for the Martian colony — live agent telemetry, swarm topology, and persistent memory.",
+    "Velora orchestrates intelligent agents — chat, organize, and run specialized assistants from one clean workspace.",
+  openGraph: {
+    title: "Velora — Intelligent Agent Orchestration",
+    description:
+      "Velora orchestrates intelligent agents — chat, organize, and run specialized assistants from one clean workspace.",
+    type: "website",
+  },
 };
 
 export default function RootLayout({

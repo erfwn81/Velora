@@ -6,11 +6,11 @@ import { Activity, Boxes, Database, MessageSquare, Rocket, Network } from "lucid
 import { cn } from "@/lib/utils";
 
 const NAV = [
-  { href: "/", label: "Mission Control", icon: Rocket },
-  { href: "/chat", label: "Comm Link", icon: MessageSquare },
+  { href: "/", label: "Home", icon: Rocket },
+  { href: "/chat", label: "Chat", icon: MessageSquare },
   { href: "/agents", label: "Agents", icon: Activity },
-  { href: "/swarm", label: "Swarm Topology", icon: Network },
-  { href: "/memory", label: "Memory Vault", icon: Database },
+  { href: "/swarm", label: "Swarm", icon: Network },
+  { href: "/memory", label: "Memory", icon: Database },
 ];
 
 export function Sidebar() {
@@ -25,9 +25,9 @@ export function Sidebar() {
             <div className="absolute inset-0 rounded-full border border-[var(--color-hud-cyan)]/30 animate-[orbit_8s_linear_infinite]" />
           </div>
           <div className="flex flex-col leading-tight">
-            <span className="text-[10px] uppercase tracking-[0.3em] text-white/40">Ruflo</span>
+            <span className="text-[10px] uppercase tracking-[0.3em] text-white/40">Velora</span>
             <span className="text-sm font-semibold text-white text-glow-cyan">
-              Mission Control
+              Agent Orchestration
             </span>
           </div>
         </Link>
