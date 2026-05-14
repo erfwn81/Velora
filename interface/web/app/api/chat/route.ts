@@ -4,10 +4,76 @@ import { OLLAMA_HOST, DEFAULT_MODEL, type OllamaMessage } from "@/lib/ollama";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+interface AttachmentIn {
+  id: string;
+  name: string;
+  type: string;
+  size: number;
+  dataUrl?: string;
+  text?: string;
+}
+
 interface ChatRequestBody {
   messages: OllamaMessage[];
   model?: string;
   system?: string;
+  attachments?: AttachmentIn[];
+}
+
+/**
+ * Ollama messages can include `images: [base64,...]` for vision-capable models.
+ * For non-image attachments with extractable text we embed the contents into
+ * the user message as fenced code blocks so the model can read them. The UI
+ * keeps the originals on the user message for download/copy.
+ */
+function applyAttachments(
+  messages: OllamaMessage[],
+  attachments: AttachmentIn[] | undefined
+): (OllamaMessage & { images?: string[] })[] {
+  if (!attachments || attachments.length === 0) return messages;
+
+  // Mutate only the last user message in the list.
+  const out = messages.map((m) => ({ ...m })) as (OllamaMessage & {
+    images?: string[];
+  })[];
+  let target = -1;
+  for (let i = out.length - 1; i >= 0; i--) {
+    if (out[i].role === "user") {
+      target = i;
+      break;
+    }
+  }
+  if (target === -1) return out;
+
+  const imageB64: string[] = [];
+  const textBlocks: string[] = [];
+
+  for (const a of attachments) {
+    if (a.type.startsWith("image/") && a.dataUrl) {
+      // strip the `data:...;base64,` prefix
+      const comma = a.dataUrl.indexOf(",");
+      const b64 = comma >= 0 ? a.dataUrl.slice(comma + 1) : a.dataUrl;
+      imageB64.push(b64);
+    } else if (a.text != null) {
+      const fence = "```";
+      textBlocks.push(
+        `${fence} ${a.name}\n${a.text.slice(0, 200_000)}\n${fence}`
+      );
+    } else {
+      textBlocks.push(`(attached: ${a.name}, ${a.size} bytes, ${a.type})`);
+    }
+  }
+
+  if (textBlocks.length > 0) {
+    out[target].content =
+      (out[target].content ? out[target].content + "\n\n" : "") +
+      "Attached files:\n" +
+      textBlocks.join("\n\n");
+  }
+  if (imageB64.length > 0) {
+    out[target].images = imageB64;
+  }
+  return out;
 }
 
 export async function POST(req: NextRequest) {
@@ -21,7 +87,7 @@ export async function POST(req: NextRequest) {
     });
   }
 
-  const { messages, model = DEFAULT_MODEL, system } = body;
+  const { messages, model = DEFAULT_MODEL, system, attachments } = body;
   if (!Array.isArray(messages) || messages.length === 0) {
     return new Response(JSON.stringify({ error: "messages required" }), {
       status: 400,
@@ -29,9 +95,10 @@ export async function POST(req: NextRequest) {
     });
   }
 
-  const fullMessages: OllamaMessage[] = system
-    ? [{ role: "system", content: system }, ...messages]
-    : messages;
+  const withAttachments = applyAttachments(messages, attachments);
+  const fullMessages = system
+    ? [{ role: "system" as const, content: system }, ...withAttachments]
+    : withAttachments;
 
   let upstream: Response;
   try {
@@ -62,7 +129,6 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // Stream Ollama's NDJSON straight through.
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
       const reader = upstream.body!.getReader();

@@ -3,13 +3,14 @@
 import { motion } from "framer-motion";
 import { AlertTriangle, Bot, User as UserIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { FileCard } from "./file-card";
 
 export interface ChatAttachment {
   id: string;
   name: string;
   type: string; // mime
   size: number;
-  // either a data URL preview (images) or extracted text content
+  // either a data URL preview (images, PDFs, binaries) or extracted text content
   dataUrl?: string;
   text?: string;
 }
@@ -33,15 +34,106 @@ function PendingDots() {
   );
 }
 
-export function MessageBubble({
-  message,
-  renderAttachments,
-}: {
-  message: ChatMessage;
-  renderAttachments?: (atts: ChatAttachment[]) => React.ReactNode;
-}) {
+const EXT_FOR_LANG: Record<string, string> = {
+  typescript: "ts",
+  ts: "ts",
+  tsx: "tsx",
+  javascript: "js",
+  js: "js",
+  jsx: "jsx",
+  python: "py",
+  py: "py",
+  bash: "sh",
+  shell: "sh",
+  sh: "sh",
+  zsh: "sh",
+  rust: "rs",
+  rs: "rs",
+  go: "go",
+  java: "java",
+  kotlin: "kt",
+  swift: "swift",
+  ruby: "rb",
+  rb: "rb",
+  c: "c",
+  cpp: "cpp",
+  "c++": "cpp",
+  csharp: "cs",
+  cs: "cs",
+  json: "json",
+  yaml: "yaml",
+  yml: "yml",
+  html: "html",
+  css: "css",
+  sql: "sql",
+  markdown: "md",
+  md: "md",
+  xml: "xml",
+  toml: "toml",
+};
+
+type Segment =
+  | { kind: "text"; text: string }
+  | { kind: "code"; lang: string; body: string; filename?: string };
+
+// Detects ``` blocks and optionally captures a "lang filename.ext" hint after the
+// opening fence. Inline single-line code stays in the prose.
+function parseSegments(input: string): Segment[] {
+  const segments: Segment[] = [];
+  const re = /```([^\n]*)\n([\s\S]*?)```/g;
+  let last = 0;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(input)) !== null) {
+    if (m.index > last) {
+      segments.push({ kind: "text", text: input.slice(last, m.index) });
+    }
+    const header = (m[1] || "").trim().split(/\s+/);
+    const lang = header[0] || "";
+    const filename = header.slice(1).join(" ") || undefined;
+    segments.push({
+      kind: "code",
+      lang,
+      filename,
+      body: m[2].replace(/\n$/, ""),
+    });
+    last = re.lastIndex;
+  }
+  if (last < input.length) {
+    segments.push({ kind: "text", text: input.slice(last) });
+  }
+  if (segments.length === 0) segments.push({ kind: "text", text: input });
+  return segments;
+}
+
+function fileForCodeSegment(seg: Extract<Segment, { kind: "code" }>, i: number): ChatAttachment {
+  const ext = EXT_FOR_LANG[seg.lang?.toLowerCase()] || (seg.lang ? seg.lang : "txt");
+  const name = seg.filename || `snippet-${i + 1}.${ext}`;
+  return {
+    id: `code-${i}`,
+    name,
+    type: `text/${ext === "json" ? "json" : "plain"}`,
+    size: new Blob([seg.body]).size,
+    text: seg.body,
+  };
+}
+
+// Promote a code block to a downloadable file card when it's substantial OR
+// when the author tagged it with an explicit filename. Otherwise render inline.
+function shouldRenderAsFile(seg: Extract<Segment, { kind: "code" }>) {
+  if (seg.filename) return true;
+  return seg.body.split("\n").length >= 5;
+}
+
+export function MessageBubble({ message }: { message: ChatMessage }) {
   const isUser = message.role === "user";
   const isError = message.role === "error";
+  const isAssistant = !isUser && !isError;
+
+  const segments = isAssistant
+    ? parseSegments(message.content || "")
+    : message.content
+    ? [{ kind: "text" as const, text: message.content }]
+    : [];
 
   return (
     <motion.div
@@ -55,12 +147,12 @@ export function MessageBubble({
     >
       <div
         className={cn(
-          "shrink-0 w-8 h-8 grid place-items-center rounded-full border text-current",
+          "shrink-0 w-8 h-8 grid place-items-center rounded-full",
           isUser
-            ? "border-transparent bg-[var(--primary)]/15 text-[var(--primary)]"
+            ? "bg-[var(--primary)]/15 text-[var(--primary)]"
             : isError
-            ? "border-transparent bg-[var(--danger)]/15 text-[var(--danger)]"
-            : "border-transparent bg-[var(--secondary)]/15 text-[var(--secondary)]"
+            ? "bg-[var(--danger)]/15 text-[var(--danger)]"
+            : "bg-[var(--secondary)]/15 text-[var(--secondary)]"
         )}
       >
         {isUser ? (
@@ -74,7 +166,7 @@ export function MessageBubble({
 
       <div
         className={cn(
-          "max-w-[80%] rounded-xl px-4 py-2.5 text-sm leading-relaxed whitespace-pre-wrap break-words",
+          "max-w-[85%] rounded-xl px-4 py-2.5 text-sm leading-relaxed break-words",
           isUser
             ? "bg-[var(--primary)] text-[var(--primary-fg)]"
             : isError
@@ -82,14 +174,44 @@ export function MessageBubble({
             : "border border-[var(--border)] bg-[var(--surface)] text-[var(--text)]"
         )}
       >
-        {message.attachments && message.attachments.length > 0 && renderAttachments
-          ? renderAttachments(message.attachments)
-          : null}
-        {message.content ? (
-          <span>{message.content}</span>
-        ) : message.pending ? (
-          <PendingDots />
-        ) : null}
+        {/* User attachments — rendered above the prose */}
+        {isUser && message.attachments && message.attachments.length > 0 && (
+          <div className="mb-2">
+            {message.attachments.map((a) => (
+              <FileCard key={a.id} attachment={a} inverted />
+            ))}
+          </div>
+        )}
+
+        {segments.map((seg, i) =>
+          seg.kind === "text" ? (
+            <span key={i} className="whitespace-pre-wrap">
+              {seg.text}
+            </span>
+          ) : shouldRenderAsFile(seg) ? (
+            <div key={i} className="my-2">
+              <FileCard
+                attachment={fileForCodeSegment(seg, i)}
+                inverted={isUser}
+              />
+            </div>
+          ) : (
+            <pre
+              key={i}
+              className={cn(
+                "my-2 rounded-md px-3 py-2 text-xs font-mono overflow-x-auto whitespace-pre",
+                isUser
+                  ? "bg-black/25 text-white/95"
+                  : "bg-[var(--elevated)] text-[var(--text)] border border-[var(--border)]"
+              )}
+            >
+              {seg.body}
+            </pre>
+          )
+        )}
+
+        {!message.content && message.pending ? <PendingDots /> : null}
+
         {message.meta && (message.meta.model || message.meta.agent) && !isUser && (
           <div className="mt-2 pt-2 border-t border-[var(--border)] text-[10px] text-[var(--text-faint)] font-mono flex gap-3">
             {message.meta.agent && <span>{message.meta.agent}</span>}

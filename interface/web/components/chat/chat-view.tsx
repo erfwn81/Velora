@@ -2,10 +2,17 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { RefreshCw, Send, Square } from "lucide-react";
+import { RefreshCw, Send, Square, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { MessageBubble, type ChatMessage } from "./message-bubble";
+import { MessageBubble, type ChatMessage, type ChatAttachment } from "./message-bubble";
+import { FileChips } from "./file-chips";
+import {
+  AttachButton,
+  FileDropZone,
+  fileToAttachment,
+  validateFiles,
+} from "./file-drop-zone";
 import type { OllamaChatChunk, OllamaMessage } from "@/lib/ollama";
 
 interface ModelInfo {
@@ -33,6 +40,8 @@ function uid() {
 export function ChatView() {
   const [messages, setMessages] = useState<ChatMessage[]>(SEED_MESSAGES);
   const [input, setInput] = useState("");
+  const [pending, setPending] = useState<ChatAttachment[]>([]);
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const [models, setModels] = useState<ModelInfo[]>([]);
   const [model, setModel] = useState<string>("");
   const [modelsError, setModelsError] = useState<string | null>(null);
@@ -79,6 +88,13 @@ export function ChatView() {
     el.style.height = Math.min(el.scrollHeight, 200) + "px";
   }, [input]);
 
+  // Auto-dismiss upload errors
+  useEffect(() => {
+    if (!uploadError) return;
+    const t = setTimeout(() => setUploadError(null), 4000);
+    return () => clearTimeout(t);
+  }, [uploadError]);
+
   const stop = useCallback(() => {
     abortRef.current?.abort();
     abortRef.current = null;
@@ -88,13 +104,31 @@ export function ChatView() {
   const reset = useCallback(() => {
     stop();
     setMessages(SEED_MESSAGES);
+    setPending([]);
   }, [stop]);
+
+  const addFiles = useCallback(async (files: File[]) => {
+    const { accepted, errors } = validateFiles(files);
+    if (errors.length) setUploadError(errors.join(" "));
+    if (accepted.length === 0) return;
+    const atts = await Promise.all(accepted.map(fileToAttachment));
+    setPending((prev) => [...prev, ...atts]);
+  }, []);
+
+  const removeAttachment = useCallback((id: string) => {
+    setPending((prev) => prev.filter((a) => a.id !== id));
+  }, []);
 
   const send = useCallback(async () => {
     const text = input.trim();
-    if (!text || streaming) return;
+    if ((!text && pending.length === 0) || streaming) return;
 
-    const userMsg: ChatMessage = { id: uid(), role: "user", content: text };
+    const userMsg: ChatMessage = {
+      id: uid(),
+      role: "user",
+      content: text,
+      attachments: pending.length ? pending : undefined,
+    };
     const assistantId = uid();
     const assistantMsg: ChatMessage = {
       id: assistantId,
@@ -106,6 +140,8 @@ export function ChatView() {
 
     setMessages((prev) => [...prev, userMsg, assistantMsg]);
     setInput("");
+    const sentAttachments = pending;
+    setPending([]);
     setStreaming(true);
 
     const history: OllamaMessage[] = [...messages, userMsg]
@@ -124,13 +160,19 @@ export function ChatView() {
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ messages: history, model, system: SYSTEM_PROMPT }),
+        body: JSON.stringify({
+          messages: history,
+          model,
+          system: SYSTEM_PROMPT,
+          attachments: sentAttachments,
+        }),
         signal: ctrl.signal,
       });
 
       if (!res.ok || !res.body) {
         const data = await res.json().catch(() => ({}));
-        const detail = data.hint || data.detail || data.error || `HTTP ${res.status}`;
+        const detail =
+          data.hint || data.detail || data.error || `HTTP ${res.status}`;
         setMessages((prev) =>
           prev.map((m) =>
             m.id === assistantId
@@ -219,7 +261,7 @@ export function ChatView() {
       abortRef.current = null;
       setStreaming(false);
     }
-  }, [input, messages, model, streaming]);
+  }, [input, messages, model, pending, streaming]);
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey) {
@@ -228,123 +270,155 @@ export function ChatView() {
     }
   };
 
+  const onPaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    const files = Array.from(e.clipboardData?.files ?? []);
+    if (files.length) {
+      e.preventDefault();
+      addFiles(files);
+    }
+  };
+
   return (
-    <div className="h-full flex flex-col">
-      {/* Header */}
-      <div className="border-b border-[var(--border)] bg-[var(--surface)] px-4 md:px-6 py-3 flex items-center gap-3">
-        <div className="flex-1 min-w-0">
+    <FileDropZone onFiles={addFiles} disabled={streaming}>
+      <div className="h-full flex flex-col">
+        {/* Header */}
+        <div className="border-b border-[var(--border)] bg-[var(--surface)] px-4 md:px-6 py-3 flex items-center gap-3">
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-2">
+              <h1 className="text-base font-semibold text-[var(--text)] truncate">
+                Chat
+              </h1>
+              <Badge variant={modelsError ? "danger" : "success"}>
+                <span className="w-1.5 h-1.5 rounded-full bg-current animate-pulse-dot" />
+                {modelsError ? "Offline" : "Connected"}
+              </Badge>
+            </div>
+          </div>
+
           <div className="flex items-center gap-2">
-            <h1 className="text-base font-semibold text-[var(--text)] truncate">
-              Chat
-            </h1>
-            <Badge variant={modelsError ? "danger" : "success"}>
-              <span className="w-1.5 h-1.5 rounded-full bg-current animate-pulse-dot" />
-              {modelsError ? "Offline" : "Connected"}
-            </Badge>
+            <select
+              value={model}
+              onChange={(e) => setModel(e.target.value)}
+              disabled={!models.length}
+              className="h-9 bg-[var(--surface)] border border-[var(--border)] text-sm text-[var(--text)] px-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--ring)] disabled:opacity-50 font-mono min-w-[180px]"
+              aria-label="Model"
+            >
+              {models.length === 0 ? (
+                <option>{modelsError ? "No models available" : "Loading…"}</option>
+              ) : (
+                models.map((m) => (
+                  <option key={m.name} value={m.name}>
+                    {m.name}
+                    {m.params ? ` · ${m.params}` : ""}
+                  </option>
+                ))
+              )}
+            </select>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              onClick={reset}
+              title="New chat"
+              aria-label="New chat"
+            >
+              <RefreshCw className="w-4 h-4" />
+            </Button>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <select
-            value={model}
-            onChange={(e) => setModel(e.target.value)}
-            disabled={!models.length}
-            className="h-9 bg-[var(--surface)] border border-[var(--border)] text-sm text-[var(--text)] px-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--ring)] disabled:opacity-50 font-mono min-w-[180px]"
-            aria-label="Model"
-          >
-            {models.length === 0 ? (
-              <option>{modelsError ? "No models available" : "Loading…"}</option>
-            ) : (
-              models.map((m) => (
-                <option key={m.name} value={m.name}>
-                  {m.name}
-                  {m.params ? ` · ${m.params}` : ""}
-                </option>
-              ))
-            )}
-          </select>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            onClick={reset}
-            title="New chat"
-            aria-label="New chat"
-          >
-            <RefreshCw className="w-4 h-4" />
-          </Button>
+        <AnimatePresence>
+          {modelsError && (
+            <motion.div
+              initial={{ opacity: 0, y: -8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              className="mx-4 md:mx-6 mt-4 rounded-xl border border-[var(--warning)]/30 bg-[var(--warning)]/10 px-4 py-3 text-sm text-[var(--text)]"
+            >
+              <div className="font-medium text-[var(--warning)] mb-1">
+                Local model server unreachable
+              </div>
+              <span className="font-mono text-xs text-[var(--text-dim)]">
+                {modelsError}
+              </span>
+              <div className="mt-1 text-xs text-[var(--text-dim)]">
+                Start Ollama with{" "}
+                <code className="px-1.5 py-0.5 bg-[var(--elevated)] rounded">
+                  ollama serve
+                </code>{" "}
+                then pull a model:{" "}
+                <code className="px-1.5 py-0.5 bg-[var(--elevated)] rounded">
+                  ollama pull llama3.2
+                </code>
+                .
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Messages */}
+        <div
+          ref={scrollRef}
+          className="flex-1 overflow-y-auto px-4 md:px-6 py-6 space-y-5"
+        >
+          {messages.map((m) => (
+            <MessageBubble key={m.id} message={m} />
+          ))}
         </div>
-      </div>
 
-      <AnimatePresence>
-        {modelsError && (
-          <motion.div
-            initial={{ opacity: 0, y: -8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            className="mx-4 md:mx-6 mt-4 rounded-xl border border-[var(--warning)]/30 bg-[var(--warning)]/10 px-4 py-3 text-sm text-[var(--text)]"
-          >
-            <div className="font-medium text-[var(--warning)] mb-1">
-              Local model server unreachable
-            </div>
-            <span className="font-mono text-xs text-[var(--text-dim)]">
-              {modelsError}
-            </span>
-            <div className="mt-1 text-xs text-[var(--text-dim)]">
-              Start Ollama with{" "}
-              <code className="px-1.5 py-0.5 bg-[var(--elevated)] rounded">
-                ollama serve
-              </code>{" "}
-              then pull a model:{" "}
-              <code className="px-1.5 py-0.5 bg-[var(--elevated)] rounded">
-                ollama pull llama3.2
-              </code>
-              .
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Messages */}
-      <div
-        ref={scrollRef}
-        className="flex-1 overflow-y-auto px-4 md:px-6 py-6 space-y-5"
-      >
-        {messages.map((m) => (
-          <MessageBubble key={m.id} message={m} />
-        ))}
-      </div>
-
-      {/* Composer */}
-      <div className="border-t border-[var(--border)] bg-[var(--surface)] p-4">
-        <div className="rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3 focus-within:border-[var(--primary)] focus-within:ring-2 focus-within:ring-[var(--ring)] transition-colors">
-          <textarea
-            ref={textareaRef}
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={onKeyDown}
-            placeholder="Message Velora… (Enter to send · Shift+Enter for newline)"
-            rows={1}
-            disabled={streaming}
-            className="w-full resize-none bg-transparent text-sm text-[var(--text)] placeholder:text-[var(--text-faint)] outline-none disabled:opacity-50 leading-relaxed min-h-[24px] max-h-[200px]"
-          />
-          <div className="flex items-center justify-between mt-2 pt-2 border-t border-[var(--border)]">
-            <div className="text-xs text-[var(--text-faint)]">
-              {streaming ? "Streaming…" : "Ready"}
-            </div>
-            {streaming ? (
-              <Button variant="outline" size="sm" onClick={stop}>
-                <Square className="w-3.5 h-3.5" />
-                Stop
-              </Button>
-            ) : (
-              <Button size="sm" onClick={send} disabled={!input.trim()}>
-                <Send className="w-3.5 h-3.5" />
-                Send
-              </Button>
+        {/* Composer */}
+        <div className="border-t border-[var(--border)] bg-[var(--surface)] p-4">
+          <AnimatePresence>
+            {uploadError && (
+              <motion.div
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: 4 }}
+                className="mb-2 flex items-start gap-2 rounded-lg border border-[var(--danger)]/40 bg-[var(--danger)]/10 px-3 py-2 text-xs text-[var(--text)]"
+              >
+                <AlertTriangle className="w-4 h-4 text-[var(--danger)] mt-0.5 shrink-0" />
+                <span>{uploadError}</span>
+              </motion.div>
             )}
+          </AnimatePresence>
+          <div className="rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3 focus-within:border-[var(--primary)] focus-within:ring-2 focus-within:ring-[var(--ring)] transition-colors">
+            <FileChips attachments={pending} onRemove={removeAttachment} />
+            <textarea
+              ref={textareaRef}
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={onKeyDown}
+              onPaste={onPaste}
+              placeholder="Message Velora… (drop files or paste · Enter to send · Shift+Enter for newline)"
+              rows={1}
+              disabled={streaming}
+              className="w-full resize-none bg-transparent text-sm text-[var(--text)] placeholder:text-[var(--text-faint)] outline-none disabled:opacity-50 leading-relaxed min-h-[24px] max-h-[200px]"
+            />
+            <div className="flex items-center justify-between mt-2 pt-2 border-t border-[var(--border)]">
+              <div className="flex items-center gap-1">
+                <AttachButton onFiles={addFiles} disabled={streaming} />
+                <span className="text-xs text-[var(--text-faint)]">
+                  {streaming ? "Streaming…" : "Ready"}
+                </span>
+              </div>
+              {streaming ? (
+                <Button variant="outline" size="sm" onClick={stop}>
+                  <Square className="w-3.5 h-3.5" />
+                  Stop
+                </Button>
+              ) : (
+                <Button
+                  size="sm"
+                  onClick={send}
+                  disabled={!input.trim() && pending.length === 0}
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  Send
+                </Button>
+              )}
+            </div>
           </div>
         </div>
       </div>
-    </div>
+    </FileDropZone>
   );
 }
