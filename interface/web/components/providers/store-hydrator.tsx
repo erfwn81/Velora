@@ -18,9 +18,14 @@ export function StoreHydrator() {
         import("@/lib/agents-store"),
       ]);
       if (cancelled) return;
-      useAuth.persist.rehydrate();
-      useChatStore.persist.rehydrate();
-      useAgents.persist.rehydrate();
+      await Promise.all([
+        useAuth.persist.rehydrate(),
+        useChatStore.persist.rehydrate(),
+        useAgents.persist.rehydrate(),
+      ]);
+      // If a store somehow didn't fire onRehydrateStorage, still flip the
+      // hydrated flag so guarded UI doesn't deadlock.
+      if (!useAuth.getState().hasHydrated) useAuth.setState({ hasHydrated: true });
     })();
     return () => {
       cancelled = true;

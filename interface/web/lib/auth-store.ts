@@ -12,10 +12,12 @@ export interface AuthUser {
 interface AuthState {
   isAuthenticated: boolean;
   user: AuthUser | null;
+  hasHydrated: boolean;
   // Local-only registry — does NOT store passwords in plaintext anywhere
   // we ship; this is a UI-only demo of the auth flow until a real backend
   // is wired up.
   _registry: Record<string, { user: AuthUser; password: string }>;
+  _setHydrated: (v: boolean) => void;
   login: (email: string, password: string) => { ok: true } | { ok: false; error: string };
   register: (
     name: string,
@@ -35,7 +37,9 @@ export const useAuth = create<AuthState>()(
     (set, get) => ({
       isAuthenticated: false,
       user: null,
+      hasHydrated: false,
       _registry: {},
+      _setHydrated: (v) => set({ hasHydrated: v }),
       login: (email, password) => {
         const reg = get()._registry;
         const entry = reg[email.toLowerCase()];
@@ -70,6 +74,9 @@ export const useAuth = create<AuthState>()(
         typeof window !== "undefined" ? window.localStorage : (undefined as unknown as Storage)
       ),
       skipHydration: true,
+      onRehydrateStorage: () => (state) => {
+        state?._setHydrated(true);
+      },
     }
   )
 );

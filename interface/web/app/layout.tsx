@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import "./globals.css";
-import { Sidebar } from "@/components/layout/sidebar";
-import { Topbar } from "@/components/layout/topbar";
+import { AppShell } from "@/components/layout/app-shell";
 import { ThemeProvider } from "@/components/providers/theme-provider";
 import { MotionProvider } from "@/components/providers/motion-provider";
 import { StoreHydrator } from "@/components/providers/store-hydrator";
+import { AuthGate } from "@/components/providers/auth-gate";
 
 // Velora is a fully client-side app (themes, persisted stores, streaming
 // chat). Disable static prerendering — it also dodges a Next 15 + React 19
@@ -40,15 +40,9 @@ export default function RootLayout({
         <ThemeProvider>
           <MotionProvider>
             <StoreHydrator />
-            <div className="flex h-screen w-screen">
-              <Sidebar />
-              <div className="flex-1 flex flex-col min-w-0">
-                <Topbar />
-                <main className="flex-1 overflow-auto bg-[var(--bg)]">
-                  {children}
-                </main>
-              </div>
-            </div>
+            <AuthGate>
+              <AppShell>{children}</AppShell>
+            </AuthGate>
           </MotionProvider>
         </ThemeProvider>
       </body>
