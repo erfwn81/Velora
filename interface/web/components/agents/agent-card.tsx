@@ -1,116 +1,173 @@
 "use client";
 
-import { motion } from "framer-motion";
-import {
-  Activity,
-  AlertOctagon,
-  Cpu,
-  HardDrive,
-  Pause,
-  Power,
-  Sparkles,
-} from "lucide-react";
+import { useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { Check, Pencil, RotateCcw, X, Sparkles } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import type { Agent, AgentStatus } from "@/lib/mock-data";
+import { useAgents } from "@/lib/agents-store";
+import type { AgentDef } from "@/lib/agents";
 
-const STATUS_MAP: Record<
-  AgentStatus,
-  {
-    label: string;
-    variant: "success" | "warning" | "secondary" | "danger" | "muted";
-    Icon: typeof Activity;
-  }
-> = {
-  active: { label: "Active", variant: "success", Icon: Activity },
-  idle: { label: "Idle", variant: "warning", Icon: Pause },
-  spawning: { label: "Spawning", variant: "secondary", Icon: Sparkles },
-  error: { label: "Error", variant: "danger", Icon: AlertOctagon },
-  stopped: { label: "Stopped", variant: "muted", Icon: Power },
-};
-
-function MiniBar({
-  label,
-  value,
-  Icon,
+export function AgentCard({
+  agent,
+  active,
+  customPrompt,
+  onToggle,
+  onSave,
+  onReset,
+  onUseInChat,
+  index,
 }: {
-  label: string;
-  value: number;
-  Icon: typeof Cpu;
+  agent: AgentDef;
+  active: boolean;
+  customPrompt?: string;
+  onToggle: () => void;
+  onSave: (prompt: string) => void;
+  onReset: () => void;
+  onUseInChat: () => void;
+  index: number;
 }) {
-  return (
-    <div className="space-y-1.5">
-      <div className="flex items-center justify-between text-xs text-[var(--text-dim)]">
-        <span className="flex items-center gap-1.5">
-          <Icon className="w-3 h-3" />
-          {label}
-        </span>
-        <span className="font-mono tabular-nums text-[var(--text)]">{value}%</span>
-      </div>
-      <div className="h-1.5 bg-[var(--elevated)] rounded-full overflow-hidden">
-        <div
-          className="h-full bg-[var(--primary)] transition-all duration-300"
-          style={{ width: `${value}%` }}
-        />
-      </div>
-    </div>
-  );
-}
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(customPrompt ?? agent.systemPrompt);
+  const Icon = agent.icon;
 
-export function AgentCard({ agent, index }: { agent: Agent; index: number }) {
-  const s = STATUS_MAP[agent.status];
   return (
     <motion.div
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3, delay: index * 0.04 }}
       whileHover={{ y: -2 }}
-      className="card-surface p-4 flex flex-col gap-3 hover:shadow-md transition-shadow"
+      className="card-surface p-5 flex flex-col gap-3 hover:shadow-md transition-shadow"
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="text-[11px] font-mono text-[var(--text-faint)]">
-            {agent.id}
+      <div className="flex items-start gap-3">
+        <div className="grid h-10 w-10 place-items-center rounded-lg bg-[var(--primary)]/12 text-[var(--primary)] shrink-0">
+          <Icon className="w-5 h-5" />
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <h3 className="text-base font-semibold text-[var(--text)]">
+              {agent.name}
+            </h3>
+            <Badge variant={active ? "success" : "muted"} className="text-[10px]">
+              {active ? "Active" : "Inactive"}
+            </Badge>
+            {customPrompt && (
+              <Badge variant="secondary" className="text-[10px]">
+                Custom
+              </Badge>
+            )}
           </div>
-          <h3 className="text-base font-semibold text-[var(--text)] truncate">
-            {agent.callsign}
-          </h3>
-          <div className="text-sm text-[var(--text-dim)] truncate">
-            {agent.role}
-          </div>
+          <p className="mt-1 text-sm text-[var(--text-dim)] leading-relaxed">
+            {agent.description}
+          </p>
         </div>
-        <Badge variant={s.variant}>
-          <s.Icon className="w-3 h-3" />
-          {s.label}
-        </Badge>
+
+        {/* Toggle switch */}
+        <button
+          type="button"
+          role="switch"
+          aria-checked={active}
+          aria-label={`Toggle ${agent.name}`}
+          onClick={onToggle}
+          className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors shrink-0 ${
+            active ? "bg-[var(--primary)]" : "bg-[var(--border)]"
+          }`}
+        >
+          <span
+            className={`inline-block h-5 w-5 transform rounded-full bg-white transition-transform ${
+              active ? "translate-x-5" : "translate-x-0.5"
+            }`}
+          />
+        </button>
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
-        <MiniBar label="CPU" value={agent.cpu} Icon={Cpu} />
-        <MiniBar label="Memory" value={agent.memory} Icon={HardDrive} />
+      {agent.disclaimer && (
+        <div className="rounded-lg border border-[var(--warning)]/30 bg-[var(--warning)]/8 px-3 py-2 text-xs text-[var(--text-dim)]">
+          {agent.disclaimer}
+        </div>
+      )}
+
+      <div className="flex items-center gap-2 pt-1">
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            setDraft(customPrompt ?? agent.systemPrompt);
+            setEditing((v) => !v);
+          }}
+        >
+          <Pencil className="w-3.5 h-3.5" />
+          Configure
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={onUseInChat}
+          disabled={!active}
+          title={active ? "Use this agent in chat" : "Activate the agent first"}
+        >
+          <Sparkles className="w-3.5 h-3.5" />
+          Use in chat
+        </Button>
       </div>
 
-      <div className="rounded-lg border border-[var(--border)] bg-[var(--elevated)] px-3 py-2">
-        <div className="text-[11px] text-[var(--text-faint)] mb-0.5">
-          Last task
-        </div>
-        <div className="text-xs text-[var(--text)] line-clamp-2 leading-snug">
-          {agent.lastTask}
-        </div>
-      </div>
-
-      <div className="flex items-center justify-between text-[11px] text-[var(--text-faint)] font-mono pt-2 border-t border-[var(--border)]">
-        <span>
-          <span className="text-[var(--text-faint)]">Sector</span>{" "}
-          <span className="text-[var(--text-dim)]">{agent.sector}</span>
-        </span>
-        <span>
-          <span className="text-[var(--text-faint)]">Trust</span>{" "}
-          <span className="text-[var(--success)]">
-            {(agent.trust * 100).toFixed(0)}%
-          </span>
-        </span>
-        <span className="text-[var(--secondary)]">{agent.model}</span>
-      </div>
+      <AnimatePresence>
+        {editing && (
+          <motion.div
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={{ duration: 0.2 }}
+            className="overflow-hidden"
+          >
+            <div className="mt-2 space-y-2">
+              <div className="text-xs font-medium text-[var(--text-dim)]">
+                System prompt
+              </div>
+              <textarea
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                rows={8}
+                className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm font-mono text-[var(--text)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)] focus:border-[var(--primary)] resize-y"
+              />
+              <div className="flex items-center justify-end gap-2">
+                {customPrompt && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      onReset();
+                      setDraft(agent.systemPrompt);
+                      setEditing(false);
+                    }}
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    Reset to default
+                  </Button>
+                )}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setEditing(false)}
+                >
+                  <X className="w-3.5 h-3.5" />
+                  Cancel
+                </Button>
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    onSave(draft);
+                    setEditing(false);
+                  }}
+                >
+                  <Check className="w-3.5 h-3.5" />
+                  Save
+                </Button>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </motion.div>
   );
 }

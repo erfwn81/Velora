@@ -12,13 +12,15 @@ export function StoreHydrator() {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const [{ useAuth }, { useChatStore }] = await Promise.all([
+      const [{ useAuth }, { useChatStore }, { useAgents }] = await Promise.all([
         import("@/lib/auth-store"),
         import("@/lib/chat-store"),
+        import("@/lib/agents-store"),
       ]);
       if (cancelled) return;
       useAuth.persist.rehydrate();
       useChatStore.persist.rehydrate();
+      useAgents.persist.rehydrate();
     })();
     return () => {
       cancelled = true;

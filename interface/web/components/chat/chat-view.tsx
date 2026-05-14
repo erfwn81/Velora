@@ -19,6 +19,8 @@ import {
 } from "./file-drop-zone";
 import type { OllamaChatChunk, OllamaMessage } from "@/lib/ollama";
 import { useChatStore } from "@/lib/chat-store";
+import { BUILTIN_AGENTS, NO_AGENT_ID, getAgent } from "@/lib/agents";
+import { getEffectiveSystemPrompt, useAgents } from "@/lib/agents-store";
 
 interface ModelInfo {
   name: string;
@@ -27,7 +29,7 @@ interface ModelInfo {
   size?: number;
 }
 
-const SYSTEM_PROMPT =
+const DEFAULT_SYSTEM_PROMPT =
   "You are Velora, an intelligent assistant. Be concise, helpful, and direct. When useful, return structured plans or short code blocks. Cite uncertainty plainly.";
 
 const SEED_GREETING: ChatMessage = {
@@ -47,6 +49,13 @@ export function ChatView({ conversationId }: { conversationId: string }) {
   const setStoredMessages = useChatStore((s) => s.setMessages);
   const newConversation = useChatStore((s) => s.newConversation);
   const selectConversation = useChatStore((s) => s.selectConversation);
+
+  const activeIds = useAgents((s) => s.activeIds);
+  const customPrompts = useAgents((s) => s.customPrompts);
+  const selectedAgentId = useAgents((s) => s.selectedAgentId);
+  const selectAgentInStore = useAgents((s) => s.selectAgent);
+  const activeAgents = BUILTIN_AGENTS.filter((a) => activeIds.includes(a.id));
+  const selectedAgent = getAgent(selectedAgentId);
 
   const [messages, setMessages] = useState<ChatMessage[]>(
     conversation?.messages?.length ? conversation.messages : [SEED_GREETING]
@@ -155,6 +164,9 @@ export function ChatView({ conversationId }: { conversationId: string }) {
       pending: true,
       meta: { model },
     };
+    if (selectedAgent) {
+      assistantMsg.meta = { ...assistantMsg.meta, agent: selectedAgent.name };
+    }
 
     const next = [...messages, userMsg, assistantMsg];
     setMessages(next);
@@ -176,13 +188,17 @@ export function ChatView({ conversationId }: { conversationId: string }) {
     let tokensIn = 0;
 
     try {
+      const effectivePrompt =
+        getEffectiveSystemPrompt(selectedAgentId, customPrompts) ||
+        DEFAULT_SYSTEM_PROMPT;
+
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           messages: history,
           model,
-          system: SYSTEM_PROMPT,
+          system: effectivePrompt,
           attachments: sentAttachments,
         }),
         signal: ctrl.signal,
@@ -314,7 +330,21 @@ export function ChatView({ conversationId }: { conversationId: string }) {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
+            <select
+              value={selectedAgentId}
+              onChange={(e) => selectAgentInStore(e.target.value)}
+              className="h-9 bg-[var(--surface)] border border-[var(--border)] text-sm text-[var(--text)] px-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
+              aria-label="Agent"
+              title="Switch agent persona"
+            >
+              <option value={NO_AGENT_ID}>Velora (default)</option>
+              {activeAgents.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name}
+                </option>
+              ))}
+            </select>
             <select
               value={model}
               onChange={(e) => setModel(e.target.value)}
@@ -344,6 +374,15 @@ export function ChatView({ conversationId }: { conversationId: string }) {
             </Button>
           </div>
         </div>
+
+        {selectedAgent?.disclaimer && (
+          <div className="mx-4 md:mx-6 mt-3 rounded-lg border border-[var(--warning)]/30 bg-[var(--warning)]/8 px-3 py-2 text-xs text-[var(--text-dim)]">
+            <span className="font-medium text-[var(--warning)]">
+              {selectedAgent.name}:
+            </span>{" "}
+            {selectedAgent.disclaimer}
+          </div>
+        )}
 
         <AnimatePresence>
           {modelsError && (
