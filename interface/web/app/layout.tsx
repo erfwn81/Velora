@@ -4,6 +4,12 @@ import { Sidebar } from "@/components/layout/sidebar";
 import { Topbar } from "@/components/layout/topbar";
 import { ThemeProvider } from "@/components/providers/theme-provider";
 import { MotionProvider } from "@/components/providers/motion-provider";
+import { StoreHydrator } from "@/components/providers/store-hydrator";
+
+// Velora is a fully client-side app (themes, persisted stores, streaming
+// chat). Disable static prerendering — it also dodges a Next 15 + React 19
+// "Could not find module in Client Manifest" bundler bug we hit otherwise.
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Velora — Intelligent Agent Orchestration",
@@ -33,6 +39,7 @@ export default function RootLayout({
       <body className="min-h-screen overflow-hidden bg-[var(--bg)] text-[var(--text)]">
         <ThemeProvider>
           <MotionProvider>
+            <StoreHydrator />
             <div className="flex h-screen w-screen">
               <Sidebar />
               <div className="flex-1 flex flex-col min-w-0">

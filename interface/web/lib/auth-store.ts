@@ -1,7 +1,5 @@
-"use client";
-
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
+import { persist, createJSONStorage } from "zustand/middleware";
 
 export interface AuthUser {
   id: string;
@@ -66,6 +64,12 @@ export const useAuth = create<AuthState>()(
       logout: () => set({ isAuthenticated: false, user: null }),
       setUser: (u) => set({ user: u, isAuthenticated: true }),
     }),
-    { name: "velora.auth" }
+    {
+      name: "velora.auth",
+      storage: createJSONStorage(() =>
+        typeof window !== "undefined" ? window.localStorage : (undefined as unknown as Storage)
+      ),
+      skipHydration: true,
+    }
   )
 );

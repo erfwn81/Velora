@@ -4,25 +4,9 @@ import { motion } from "framer-motion";
 import { AlertTriangle, Bot, User as UserIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { FileCard } from "./file-card";
+import type { ChatAttachment, ChatMessage } from "@/lib/chat-types";
 
-export interface ChatAttachment {
-  id: string;
-  name: string;
-  type: string; // mime
-  size: number;
-  // either a data URL preview (images, PDFs, binaries) or extracted text content
-  dataUrl?: string;
-  text?: string;
-}
-
-export interface ChatMessage {
-  id: string;
-  role: "user" | "assistant" | "system" | "error";
-  content: string;
-  pending?: boolean;
-  attachments?: ChatAttachment[];
-  meta?: { model?: string; tokensPerSec?: number; agent?: string };
-}
+export type { ChatAttachment, ChatMessage };
 
 function PendingDots() {
   return (

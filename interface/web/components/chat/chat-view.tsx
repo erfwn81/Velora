@@ -5,7 +5,11 @@ import { motion, AnimatePresence } from "framer-motion";
 import { RefreshCw, Send, Square, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { MessageBubble, type ChatMessage, type ChatAttachment } from "./message-bubble";
+import {
+  MessageBubble,
+  type ChatMessage,
+  type ChatAttachment,
+} from "./message-bubble";
 import { FileChips } from "./file-chips";
 import {
   AttachButton,
@@ -14,6 +18,7 @@ import {
   validateFiles,
 } from "./file-drop-zone";
 import type { OllamaChatChunk, OllamaMessage } from "@/lib/ollama";
+import { useChatStore } from "@/lib/chat-store";
 
 interface ModelInfo {
   name: string;
@@ -25,20 +30,27 @@ interface ModelInfo {
 const SYSTEM_PROMPT =
   "You are Velora, an intelligent assistant. Be concise, helpful, and direct. When useful, return structured plans or short code blocks. Cite uncertainty plainly.";
 
-const SEED_MESSAGES: ChatMessage[] = [
-  {
-    id: "seed-1",
-    role: "assistant",
-    content: "Hi — I'm Velora. What can I help you with today?",
-  },
-];
+const SEED_GREETING: ChatMessage = {
+  id: "seed",
+  role: "assistant",
+  content: "Hi — I'm Velora. What can I help you with today?",
+};
 
 function uid() {
   return Math.random().toString(36).slice(2) + Date.now().toString(36);
 }
 
-export function ChatView() {
-  const [messages, setMessages] = useState<ChatMessage[]>(SEED_MESSAGES);
+export function ChatView({ conversationId }: { conversationId: string }) {
+  const conversation = useChatStore((s) =>
+    s.conversations.find((c) => c.id === conversationId)
+  );
+  const setStoredMessages = useChatStore((s) => s.setMessages);
+  const newConversation = useChatStore((s) => s.newConversation);
+  const selectConversation = useChatStore((s) => s.selectConversation);
+
+  const [messages, setMessages] = useState<ChatMessage[]>(
+    conversation?.messages?.length ? conversation.messages : [SEED_GREETING]
+  );
   const [input, setInput] = useState("");
   const [pending, setPending] = useState<ChatAttachment[]>([]);
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -50,6 +62,13 @@ export function ChatView() {
   const scrollRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
+  // Persist messages to the store whenever they settle (not while streaming).
+  useEffect(() => {
+    if (streaming) return;
+    setStoredMessages(conversationId, messages);
+  }, [messages, streaming, conversationId, setStoredMessages]);
+
+  // Load model list once per mount
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -88,7 +107,6 @@ export function ChatView() {
     el.style.height = Math.min(el.scrollHeight, 200) + "px";
   }, [input]);
 
-  // Auto-dismiss upload errors
   useEffect(() => {
     if (!uploadError) return;
     const t = setTimeout(() => setUploadError(null), 4000);
@@ -101,11 +119,11 @@ export function ChatView() {
     setStreaming(false);
   }, []);
 
-  const reset = useCallback(() => {
+  const startNew = useCallback(() => {
     stop();
-    setMessages(SEED_MESSAGES);
-    setPending([]);
-  }, [stop]);
+    const id = newConversation(conversation?.projectId);
+    selectConversation(id);
+  }, [stop, newConversation, selectConversation, conversation?.projectId]);
 
   const addFiles = useCallback(async (files: File[]) => {
     const { accepted, errors } = validateFiles(files);
@@ -138,7 +156,8 @@ export function ChatView() {
       meta: { model },
     };
 
-    setMessages((prev) => [...prev, userMsg, assistantMsg]);
+    const next = [...messages, userMsg, assistantMsg];
+    setMessages(next);
     setInput("");
     const sentAttachments = pending;
     setPending([]);
@@ -286,7 +305,7 @@ export function ChatView() {
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2">
               <h1 className="text-base font-semibold text-[var(--text)] truncate">
-                Chat
+                {conversation?.title || "Chat"}
               </h1>
               <Badge variant={modelsError ? "danger" : "success"}>
                 <span className="w-1.5 h-1.5 rounded-full bg-current animate-pulse-dot" />
@@ -317,7 +336,7 @@ export function ChatView() {
             <Button
               variant="ghost"
               size="icon-sm"
-              onClick={reset}
+              onClick={startNew}
               title="New chat"
               aria-label="New chat"
             >
