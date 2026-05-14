@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Send, Square, Sparkles, RefreshCw } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import { RefreshCw, Send, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { MessageBubble, type ChatMessage } from "./message-bubble";
@@ -40,7 +41,6 @@ export function ChatView() {
   const scrollRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
-  // Load models on mount
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -65,7 +65,6 @@ export function ChatView() {
     };
   }, []);
 
-  // Auto-scroll to bottom on new content
   useEffect(() => {
     scrollRef.current?.scrollTo({
       top: scrollRef.current.scrollHeight,
@@ -73,7 +72,6 @@ export function ChatView() {
     });
   }, [messages]);
 
-  // Auto-resize textarea
   useEffect(() => {
     const el = textareaRef.current;
     if (!el) return;
@@ -233,20 +231,17 @@ export function ChatView() {
   return (
     <div className="h-full flex flex-col">
       {/* Header */}
-      <div className="border-b border-[var(--color-hud-cyan)]/15 bg-black/30 backdrop-blur-md px-6 py-4 flex items-center gap-4">
-        <div className="flex-1">
-          <div className="flex items-center gap-3">
-            <h1 className="font-display text-xl uppercase tracking-[0.18em] text-glow-cyan text-[var(--color-hud-cyan)]">
-              Chat · Velora
+      <div className="border-b border-[var(--border)] bg-[var(--surface)] px-4 md:px-6 py-3 flex items-center gap-3">
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-2">
+            <h1 className="text-base font-semibold text-[var(--text)] truncate">
+              Chat
             </h1>
-            <Badge variant={modelsError ? "red" : "green"}>
+            <Badge variant={modelsError ? "danger" : "success"}>
               <span className="w-1.5 h-1.5 rounded-full bg-current animate-pulse-dot" />
-              {modelsError ? "Offline" : "Online"}
+              {modelsError ? "Offline" : "Connected"}
             </Badge>
           </div>
-          <p className="text-[10px] uppercase tracking-[0.2em] text-white/40 mt-1">
-            Local LLM relay via Ollama
-          </p>
         </div>
 
         <div className="flex items-center gap-2">
@@ -254,7 +249,8 @@ export function ChatView() {
             value={model}
             onChange={(e) => setModel(e.target.value)}
             disabled={!models.length}
-            className="h-9 bg-black/40 border border-white/10 text-xs text-white/80 px-2 rounded-sm focus:outline-none focus:border-[var(--color-hud-cyan)]/60 disabled:opacity-50 font-mono min-w-[180px]"
+            className="h-9 bg-[var(--surface)] border border-[var(--border)] text-sm text-[var(--text)] px-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--ring)] disabled:opacity-50 font-mono min-w-[180px]"
+            aria-label="Model"
           >
             {models.length === 0 ? (
               <option>{modelsError ? "No models available" : "Loading…"}</option>
@@ -267,72 +263,83 @@ export function ChatView() {
               ))
             )}
           </select>
-          <Button variant="ghost" size="icon" onClick={reset} title="Reset">
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            onClick={reset}
+            title="New chat"
+            aria-label="New chat"
+          >
             <RefreshCw className="w-4 h-4" />
           </Button>
         </div>
       </div>
 
-      {modelsError && (
-        <div className="mx-6 mt-4 glass border border-[var(--color-hud-amber)]/30 rounded-sm px-4 py-3 text-xs text-white/70 flex items-start gap-3">
-          <Sparkles className="w-4 h-4 text-[var(--color-hud-amber)] mt-0.5 shrink-0" />
-          <div>
-            <div className="text-[var(--color-hud-amber)] uppercase tracking-[0.18em] text-[10px] mb-1">
-              Local relay unreachable
+      <AnimatePresence>
+        {modelsError && (
+          <motion.div
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            className="mx-4 md:mx-6 mt-4 rounded-xl border border-[var(--warning)]/30 bg-[var(--warning)]/10 px-4 py-3 text-sm text-[var(--text)]"
+          >
+            <div className="font-medium text-[var(--warning)] mb-1">
+              Local model server unreachable
             </div>
-            <span className="font-mono">{modelsError}</span>
-            <div className="mt-1 text-white/50">
+            <span className="font-mono text-xs text-[var(--text-dim)]">
+              {modelsError}
+            </span>
+            <div className="mt-1 text-xs text-[var(--text-dim)]">
               Start Ollama with{" "}
-              <code className="px-1.5 py-0.5 bg-black/40 border border-white/10 rounded-sm">
+              <code className="px-1.5 py-0.5 bg-[var(--elevated)] rounded">
                 ollama serve
               </code>{" "}
               then pull a model:{" "}
-              <code className="px-1.5 py-0.5 bg-black/40 border border-white/10 rounded-sm">
+              <code className="px-1.5 py-0.5 bg-[var(--elevated)] rounded">
                 ollama pull llama3.2
               </code>
               .
             </div>
-          </div>
-        </div>
-      )}
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Messages */}
-      <div ref={scrollRef} className="flex-1 overflow-y-auto px-6 py-6 space-y-5">
+      <div
+        ref={scrollRef}
+        className="flex-1 overflow-y-auto px-4 md:px-6 py-6 space-y-5"
+      >
         {messages.map((m) => (
           <MessageBubble key={m.id} message={m} />
         ))}
       </div>
 
       {/* Composer */}
-      <div className="border-t border-[var(--color-hud-cyan)]/15 bg-black/30 backdrop-blur-md p-4">
-        <div className="glass rounded-sm p-3">
+      <div className="border-t border-[var(--border)] bg-[var(--surface)] p-4">
+        <div className="rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3 focus-within:border-[var(--primary)] focus-within:ring-2 focus-within:ring-[var(--ring)] transition-colors">
           <textarea
             ref={textareaRef}
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={onKeyDown}
-            placeholder="Message Velora…  (Enter to send · Shift+Enter for newline)"
+            placeholder="Message Velora… (Enter to send · Shift+Enter for newline)"
             rows={1}
             disabled={streaming}
-            className="w-full resize-none bg-transparent text-sm text-white placeholder:text-white/30 outline-none disabled:opacity-50 leading-relaxed min-h-[24px] max-h-[200px]"
+            className="w-full resize-none bg-transparent text-sm text-[var(--text)] placeholder:text-[var(--text-faint)] outline-none disabled:opacity-50 leading-relaxed min-h-[24px] max-h-[200px]"
           />
-          <div className="flex items-center justify-between mt-2 pt-2 border-t border-white/5">
-            <div className="text-[10px] uppercase tracking-[0.22em] text-white/35 font-mono">
-              {streaming ? (
-                <span className="text-[var(--color-hud-cyan)]">› Streaming…</span>
-              ) : (
-                <span>› Ready</span>
-              )}
+          <div className="flex items-center justify-between mt-2 pt-2 border-t border-[var(--border)]">
+            <div className="text-xs text-[var(--text-faint)]">
+              {streaming ? "Streaming…" : "Ready"}
             </div>
             {streaming ? (
-              <Button variant="ghost" size="sm" onClick={stop}>
+              <Button variant="outline" size="sm" onClick={stop}>
                 <Square className="w-3.5 h-3.5" />
-                Abort
+                Stop
               </Button>
             ) : (
               <Button size="sm" onClick={send} disabled={!input.trim()}>
                 <Send className="w-3.5 h-3.5" />
-                Transmit
+                Send
               </Button>
             )}
           </div>

@@ -2,78 +2,142 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Activity, Boxes, Database, MessageSquare, Rocket, Network } from "lucide-react";
+import { useEffect, useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import {
+  Bot,
+  Menu,
+  MessageSquare,
+  Settings,
+  Sparkles,
+  X,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const NAV = [
-  { href: "/", label: "Home", icon: Rocket },
   { href: "/chat", label: "Chat", icon: MessageSquare },
-  { href: "/agents", label: "Agents", icon: Activity },
-  { href: "/swarm", label: "Swarm", icon: Network },
-  { href: "/memory", label: "Memory", icon: Database },
-];
+  { href: "/agents", label: "Agents", icon: Bot },
+  { href: "/settings", label: "Settings", icon: Settings },
+] as const;
+
+function NavList({ pathname, onNavigate }: { pathname: string; onNavigate?: () => void }) {
+  return (
+    <nav className="flex-1 px-3 py-3 space-y-1">
+      {NAV.map(({ href, label, icon: Icon }) => {
+        const active = pathname === href || pathname.startsWith(href + "/");
+        return (
+          <Link
+            key={href}
+            href={href}
+            onClick={onNavigate}
+            className={cn(
+              "group flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-150",
+              active
+                ? "bg-[var(--primary)]/12 text-[var(--primary)]"
+                : "text-[var(--text-dim)] hover:text-[var(--text)] hover:bg-[var(--elevated)]"
+            )}
+          >
+            <Icon className="w-4 h-4 shrink-0" />
+            <span>{label}</span>
+            {active && (
+              <span className="ml-auto h-1.5 w-1.5 rounded-full bg-[var(--primary)]" />
+            )}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
+function Logo() {
+  return (
+    <Link href="/" className="flex items-center gap-2.5">
+      <span className="grid h-8 w-8 place-items-center rounded-lg bg-gradient-to-br from-[var(--primary)] to-[var(--primary-hover)] text-white shadow-sm">
+        <Sparkles className="w-4 h-4" />
+      </span>
+      <span className="font-semibold tracking-tight text-[var(--text)]">
+        Velora
+      </span>
+    </Link>
+  );
+}
 
 export function Sidebar() {
   const pathname = usePathname();
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  // Close drawer on route change
+  useEffect(() => {
+    setMobileOpen(false);
+  }, [pathname]);
+
+  // Close on escape
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMobileOpen(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   return (
-    <aside className="w-64 shrink-0 border-r border-[var(--color-hud-cyan)]/15 bg-black/40 backdrop-blur-md flex flex-col">
-      <div className="p-5 border-b border-[var(--color-hud-cyan)]/10">
-        <Link href="/" className="flex items-center gap-3 group">
-          <div className="relative w-9 h-9 grid place-items-center rounded-full border border-[var(--color-mars-rust)]/60 bg-gradient-to-br from-[var(--color-mars-rust)]/40 to-transparent">
-            <Boxes className="w-4 h-4 text-[var(--color-mars-ember)]" />
-            <div className="absolute inset-0 rounded-full border border-[var(--color-hud-cyan)]/30 animate-[orbit_8s_linear_infinite]" />
-          </div>
-          <div className="flex flex-col leading-tight">
-            <span className="text-[10px] uppercase tracking-[0.3em] text-white/40">Velora</span>
-            <span className="text-sm font-semibold text-white text-glow-cyan">
-              Agent Orchestration
-            </span>
-          </div>
-        </Link>
-      </div>
+    <>
+      {/* Mobile menu trigger — fixed at top-left on <md */}
+      <button
+        type="button"
+        aria-label="Open menu"
+        onClick={() => setMobileOpen(true)}
+        className="md:hidden fixed top-3 left-3 z-30 inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] shadow-sm"
+      >
+        <Menu className="w-4 h-4" />
+      </button>
 
-      <nav className="flex-1 p-3 space-y-1">
-        {NAV.map(({ href, label, icon: Icon }) => {
-          const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
-          return (
-            <Link
-              key={href}
-              href={href}
-              className={cn(
-                "group flex items-center gap-3 px-3 py-2 rounded-sm text-xs uppercase tracking-[0.16em] transition-all border border-transparent",
-                active
-                  ? "bg-[var(--color-hud-cyan)]/10 border-[var(--color-hud-cyan)]/30 text-[var(--color-hud-cyan)] text-glow-cyan"
-                  : "text-white/55 hover:text-white hover:bg-white/5"
-              )}
+      {/* Desktop sidebar */}
+      <aside className="hidden md:flex w-60 shrink-0 border-r border-[var(--border)] bg-[var(--surface)] flex-col">
+        <div className="h-14 px-4 flex items-center border-b border-[var(--border)]">
+          <Logo />
+        </div>
+        <NavList pathname={pathname} />
+        <div className="px-4 py-3 border-t border-[var(--border)] text-[11px] text-[var(--text-faint)]">
+          Velora · v0.1
+        </div>
+      </aside>
+
+      {/* Mobile drawer */}
+      <AnimatePresence>
+        {mobileOpen && (
+          <>
+            <motion.div
+              key="backdrop"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              className="md:hidden fixed inset-0 z-40 bg-black/50"
+              onClick={() => setMobileOpen(false)}
+            />
+            <motion.aside
+              key="drawer"
+              initial={{ x: "-100%" }}
+              animate={{ x: 0 }}
+              exit={{ x: "-100%" }}
+              transition={{ type: "spring", stiffness: 320, damping: 32 }}
+              className="md:hidden fixed top-0 left-0 bottom-0 z-50 w-64 bg-[var(--surface)] border-r border-[var(--border)] flex flex-col"
             >
-              <Icon className="w-4 h-4 shrink-0" />
-              <span>{label}</span>
-              {active && (
-                <span className="ml-auto w-1.5 h-1.5 rounded-full bg-[var(--color-hud-cyan)] animate-pulse-dot" />
-              )}
-            </Link>
-          );
-        })}
-      </nav>
-
-      <div className="p-4 border-t border-[var(--color-hud-cyan)]/10 space-y-2 text-[10px] uppercase tracking-widest text-white/40">
-        <div className="flex items-center justify-between">
-          <span>Sol</span>
-          <span className="text-white/70 font-mono">1,247</span>
-        </div>
-        <div className="flex items-center justify-between">
-          <span>Link</span>
-          <span className="flex items-center gap-1.5 text-[var(--color-hud-green)]">
-            <span className="w-1.5 h-1.5 rounded-full bg-[var(--color-hud-green)] animate-pulse-dot" />
-            Stable
-          </span>
-        </div>
-        <div className="flex items-center justify-between">
-          <span>Pwr</span>
-          <span className="text-white/70 font-mono">92%</span>
-        </div>
-      </div>
-    </aside>
+              <div className="h-14 px-4 flex items-center justify-between border-b border-[var(--border)]">
+                <Logo />
+                <button
+                  type="button"
+                  aria-label="Close menu"
+                  onClick={() => setMobileOpen(false)}
+                  className="h-8 w-8 grid place-items-center rounded-lg text-[var(--text-dim)] hover:bg-[var(--elevated)]"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <NavList pathname={pathname} onNavigate={() => setMobileOpen(false)} />
+            </motion.aside>
+          </>
+        )}
+      </AnimatePresence>
+    </>
   );
 }

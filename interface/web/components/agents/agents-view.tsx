@@ -49,25 +49,25 @@ export function AgentsView() {
 
   return (
     <div className="h-full flex flex-col">
-      <div className="border-b border-[var(--color-hud-cyan)]/15 bg-black/30 backdrop-blur-md px-6 py-5">
+      <div className="border-b border-[var(--border)] bg-[var(--surface)] px-4 md:px-6 py-5">
         <div className="flex items-end justify-between gap-6 flex-wrap">
           <div>
-            <h1 className="font-display text-2xl uppercase tracking-[0.18em] text-glow-cyan text-[var(--color-hud-cyan)]">
-              Agent Roster
+            <h1 className="text-2xl font-semibold text-[var(--text)]">
+              Agents
             </h1>
-            <p className="text-[10px] uppercase tracking-[0.2em] text-white/40 mt-1">
-              {AGENTS.length} agents · {counts.active} active · {counts.error} fault
+            <p className="text-sm text-[var(--text-dim)] mt-1">
+              {AGENTS.length} agents · {counts.active} active
             </p>
           </div>
 
           <div className="flex items-center gap-3 flex-wrap">
             <div className="relative">
-              <Search className="absolute left-2.5 top-2 w-4 h-4 text-white/40" />
+              <Search className="absolute left-3 top-2.5 w-4 h-4 text-[var(--text-faint)]" />
               <Input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="callsign, role, sector…"
-                className="pl-8 w-64"
+                placeholder="Search agents…"
+                className="pl-9 w-64"
               />
             </div>
           </div>
@@ -80,13 +80,13 @@ export function AgentsView() {
             return (
               <Button
                 key={key}
-                variant={active ? "hud" : "outline"}
+                variant={active ? "default" : "outline"}
                 size="sm"
                 onClick={() => setFilter(key)}
                 className="gap-2"
               >
                 {label}
-                <Badge variant={active ? "cyan" : "muted"} className="!px-1.5">
+                <Badge variant={active ? "muted" : "outline"} className="!px-1.5">
                   {count}
                 </Badge>
               </Button>
@@ -95,9 +95,9 @@ export function AgentsView() {
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-6">
+      <div className="flex-1 overflow-y-auto p-4 md:p-6">
         {filtered.length === 0 ? (
-          <div className="text-center py-20 text-white/40 text-xs uppercase tracking-[0.22em]">
+          <div className="text-center py-20 text-[var(--text-dim)] text-sm">
             No agents match the filter
           </div>
         ) : (
